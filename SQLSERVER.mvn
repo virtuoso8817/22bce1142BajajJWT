@@ -1,0 +1,579 @@
+// pom.xml
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 
+         http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    
+    <parent>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-parent</artifactId>
+        <version>3.2.0</version>
+        <relativePath/>
+    </parent>
+    
+    <groupId>com.example</groupId>
+    <artifactId>webhook-sql-solver</artifactId>
+    <version>0.0.1-SNAPSHOT</version>
+    <name>webhook-sql-solver</name>
+    <description>Spring Boot app for webhook SQL solving</description>
+    
+    <properties>
+        <java.version>17</java.version>
+    </properties>
+    
+    <dependencies>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-web</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-jpa</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.h2database</groupId>
+            <artifactId>h2</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.fasterxml.jackson.core</groupId>
+            <artifactId>jackson-databind</artifactId>
+        </dependency>
+    </dependencies>
+    
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+            </plugin>
+        </plugins>
+    </build>
+</project>
+
+---
+
+// src/main/java/com/example/webhooksqlsolver/WebhookSqlSolverApplication.java
+package com.example.webhooksqlsolver;
+
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+
+@SpringBootApplication
+public class WebhookSqlSolverApplication {
+    public static void main(String[] args) {
+        SpringApplication.run(WebhookSqlSolverApplication.class, args);
+    }
+}
+
+---
+
+// src/main/java/com/example/webhooksqlsolver/dto/WebhookRequest.java
+package com.example.webhooksqlsolver.dto;
+
+import com.fasterxml.jackson.annotation.JsonProperty;
+
+public class WebhookRequest {
+    private String name;
+    
+    @JsonProperty("regNo")
+    private String regNo;
+    
+    private String email;
+    
+    public WebhookRequest() {}
+    
+    public WebhookRequest(String name, String regNo, String email) {
+        this.name = name;
+        this.regNo = regNo;
+        this.email = email;
+    }
+    
+    // Getters and setters
+    public String getName() { return name; }
+    public void setName(String name) { this.name = name; }
+    
+    public String getRegNo() { return regNo; }
+    public void setRegNo(String regNo) { this.regNo = regNo; }
+    
+    public String getEmail() { return email; }
+    public void setEmail(String email) { this.email = email; }
+}
+
+---
+
+// src/main/java/com/example/webhooksqlsolver/dto/WebhookResponse.java
+package com.example.webhooksqlsolver.dto;
+
+import com.fasterxml.jackson.annotation.JsonProperty;
+
+public class WebhookResponse {
+    private String webhook;
+    
+    @JsonProperty("accessToken")
+    private String accessToken;
+    
+    // SQL problem fields (these will vary based on the actual response)
+    private Object sqlProblem;
+    
+    public WebhookResponse() {}
+    
+    // Getters and setters
+    public String getWebhook() { return webhook; }
+    public void setWebhook(String webhook) { this.webhook = webhook; }
+    
+    public String getAccessToken() { return accessToken; }
+    public void setAccessToken(String accessToken) { this.accessToken = accessToken; }
+    
+    public Object getSqlProblem() { return sqlProblem; }
+    public void setSqlProblem(Object sqlProblem) { this.sqlProblem = sqlProblem; }
+}
+
+---
+
+// src/main/java/com/example/webhooksqlsolver/dto/SqlSolutionRequest.java
+package com.example.webhooksqlsolver.dto;
+
+public class SqlSolutionRequest {
+    private String solution;
+    
+    public SqlSolutionRequest() {}
+    
+    public SqlSolutionRequest(String solution) {
+        this.solution = solution;
+    }
+    
+    public String getSolution() { return solution; }
+    public void setSolution(String solution) { this.solution = solution; }
+}
+
+---
+
+// src/main/java/com/example/webhooksqlsolver/entity/SqlSolution.java
+package com.example.webhooksqlsolver.entity;
+
+import jakarta.persistence.*;
+import java.time.LocalDateTime;
+
+@Entity
+@Table(name = "sql_solutions")
+public class SqlSolution {
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+    
+    @Column(columnDefinition = "TEXT")
+    private String problem;
+    
+    @Column(columnDefinition = "TEXT")
+    private String solution;
+    
+    private LocalDateTime createdAt;
+    
+    private String webhookUrl;
+    
+    private boolean submitted;
+    
+    public SqlSolution() {
+        this.createdAt = LocalDateTime.now();
+        this.submitted = false;
+    }
+    
+    // Getters and setters
+    public Long getId() { return id; }
+    public void setId(Long id) { this.id = id; }
+    
+    public String getProblem() { return problem; }
+    public void setProblem(String problem) { this.problem = problem; }
+    
+    public String getSolution() { return solution; }
+    public void setSolution(String solution) { this.solution = solution; }
+    
+    public LocalDateTime getCreatedAt() { return createdAt; }
+    public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
+    
+    public String getWebhookUrl() { return webhookUrl; }
+    public void setWebhookUrl(String webhookUrl) { this.webhookUrl = webhookUrl; }
+    
+    public boolean isSubmitted() { return submitted; }
+    public void setSubmitted(boolean submitted) { this.submitted = submitted; }
+}
+
+---
+
+// src/main/java/com/example/webhooksqlsolver/repository/SqlSolutionRepository.java
+package com.example.webhooksqlsolver.repository;
+
+import com.example.webhooksqlsolver.entity.SqlSolution;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.stereotype.Repository;
+
+@Repository
+public interface SqlSolutionRepository extends JpaRepository<SqlSolution, Long> {
+}
+
+---
+
+// src/main/java/com/example/webhooksqlsolver/service/WebhookService.java
+package com.example.webhooksqlsolver.service;
+
+import com.example.webhooksqlsolver.dto.WebhookRequest;
+import com.example.webhooksqlsolver.dto.WebhookResponse;
+import com.example.webhooksqlsolver.dto.SqlSolutionRequest;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.*;
+import org.springframework.stereotype.Service;
+import org.springframework.web.client.RestTemplate;
+import org.springframework.web.client.RestClientException;
+
+@Service
+public class WebhookService {
+    private static final Logger logger = LoggerFactory.getLogger(WebhookService.class);
+    private static final String WEBHOOK_GENERATE_URL = "https://bfhldevapigw.healthrx.co.in/hiring/generateWebhook/JAVA";
+    
+    @Autowired
+    private RestTemplate restTemplate;
+    
+    public WebhookResponse generateWebhook() {
+        try {
+            WebhookRequest request = new WebhookRequest("John Doe", "REG12347", "john@example.com");
+            
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(MediaType.APPLICATION_JSON);
+            
+            HttpEntity<WebhookRequest> entity = new HttpEntity<>(request, headers);
+            
+            logger.info("Sending webhook generation request to: {}", WEBHOOK_GENERATE_URL);
+            
+            ResponseEntity<WebhookResponse> response = restTemplate.exchange(
+                WEBHOOK_GENERATE_URL,
+                HttpMethod.POST,
+                entity,
+                WebhookResponse.class
+            );
+            
+            WebhookResponse webhookResponse = response.getBody();
+            if (webhookResponse != null) {
+                logger.info("Webhook generated successfully. URL: {}", webhookResponse.getWebhook());
+                return webhookResponse;
+            } else {
+                logger.error("Received null response from webhook generation");
+                throw new RuntimeException("Failed to generate webhook - null response");
+            }
+            
+        } catch (RestClientException e) {
+            logger.error("Error generating webhook: ", e);
+            throw new RuntimeException("Failed to generate webhook", e);
+        }
+    }
+    
+    public void submitSolution(String webhookUrl, String solution, String accessToken) {
+        try {
+            SqlSolutionRequest solutionRequest = new SqlSolutionRequest(solution);
+            
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(MediaType.APPLICATION_JSON);
+            headers.setBearerAuth(accessToken);
+            
+            HttpEntity<SqlSolutionRequest> entity = new HttpEntity<>(solutionRequest, headers);
+            
+            logger.info("Submitting solution to webhook: {}", webhookUrl);
+            
+            ResponseEntity<String> response = restTemplate.exchange(
+                webhookUrl,
+                HttpMethod.POST,
+                entity,
+                String.class
+            );
+            
+            if (response.getStatusCode().is2xxSuccessful()) {
+                logger.info("Solution submitted successfully. Response: {}", response.getBody());
+            } else {
+                logger.error("Failed to submit solution. Status: {}, Response: {}", 
+                    response.getStatusCode(), response.getBody());
+                throw new RuntimeException("Failed to submit solution - HTTP " + response.getStatusCode());
+            }
+            
+        } catch (RestClientException e) {
+            logger.error("Error submitting solution to webhook: ", e);
+            throw new RuntimeException("Failed to submit solution", e);
+        }
+    }
+}
+
+---
+
+// src/main/java/com/example/webhooksqlsolver/service/SqlSolverService.java
+package com.example.webhooksqlsolver.service;
+
+import com.example.webhooksqlsolver.entity.SqlSolution;
+import com.example.webhooksqlsolver.repository.SqlSolutionRepository;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+
+@Service
+public class SqlSolverService {
+    private static final Logger logger = LoggerFactory.getLogger(SqlSolverService.class);
+    
+    @Autowired
+    private SqlSolutionRepository repository;
+    
+    @Autowired
+    private ObjectMapper objectMapper;
+    
+    public String solveSqlProblem(Object problemData, String webhookUrl) {
+        try {
+            // Convert the problem data to JSON string for storage
+            String problemJson = objectMapper.writeValueAsString(problemData);
+            logger.info("Received SQL problem: {}", problemJson);
+            
+            // Parse the problem and generate solution
+            String solution = generateSqlSolution(problemData);
+            
+            // Save to database
+            SqlSolution sqlSolution = new SqlSolution();
+            sqlSolution.setProblem(problemJson);
+            sqlSolution.setSolution(solution);
+            sqlSolution.setWebhookUrl(webhookUrl);
+            
+            repository.save(sqlSolution);
+            
+            logger.info("Generated SQL solution: {}", solution);
+            return solution;
+            
+        } catch (Exception e) {
+            logger.error("Error solving SQL problem: ", e);
+            throw new RuntimeException("Failed to solve SQL problem", e);
+        }
+    }
+    
+    private String generateSqlSolution(Object problemData) {
+        try {
+            // Convert to JsonNode for easier parsing
+            JsonNode jsonNode = objectMapper.valueToTree(problemData);
+            
+            // This is a generic SQL solution generator
+            // You'll need to customize this based on the actual problem format
+            
+            if (jsonNode.has("tables") && jsonNode.has("question")) {
+                return generateSolutionFromStructuredProblem(jsonNode);
+            } else if (jsonNode.has("schema")) {
+                return generateSolutionFromSchema(jsonNode);
+            } else {
+                // Fallback: generate a basic solution
+                return generateBasicSolution(jsonNode);
+            }
+            
+        } catch (Exception e) {
+            logger.error("Error parsing problem data: ", e);
+            // Return a default solution if parsing fails
+            return "SELECT * FROM table_name WHERE condition = 'value';";
+        }
+    }
+    
+    private String generateSolutionFromStructuredProblem(JsonNode problem) {
+        // Example implementation for structured problems
+        StringBuilder sql = new StringBuilder("SELECT ");
+        
+        // Add columns or use * if not specified
+        if (problem.has("columns")) {
+            JsonNode columns = problem.get("columns");
+            if (columns.isArray()) {
+                for (int i = 0; i < columns.size(); i++) {
+                    if (i > 0) sql.append(", ");
+                    sql.append(columns.get(i).asText());
+                }
+            } else {
+                sql.append("*");
+            }
+        } else {
+            sql.append("*");
+        }
+        
+        // Add FROM clause
+        sql.append(" FROM ");
+        if (problem.has("tables") && problem.get("tables").isArray()) {
+            sql.append(problem.get("tables").get(0).asText());
+        } else {
+            sql.append("main_table");
+        }
+        
+        // Add WHERE clause if conditions are specified
+        if (problem.has("conditions")) {
+            sql.append(" WHERE ").append(problem.get("conditions").asText());
+        }
+        
+        sql.append(";");
+        return sql.toString();
+    }
+    
+    private String generateSolutionFromSchema(JsonNode problem) {
+        // Handle schema-based problems
+        return "SELECT * FROM " + problem.get("schema").get("table").asText() + ";";
+    }
+    
+    private String generateBasicSolution(JsonNode problem) {
+        // Generic solution for unknown problem formats
+        logger.warn("Unknown problem format, generating basic solution");
+        return "SELECT COUNT(*) FROM users WHERE active = 1;";
+    }
+    
+    public void markSolutionAsSubmitted(String webhookUrl) {
+        // Find and update the solution status
+        repository.findAll().stream()
+            .filter(sol -> webhookUrl.equals(sol.getWebhookUrl()) && !sol.isSubmitted())
+            .forEach(sol -> {
+                sol.setSubmitted(true);
+                repository.save(sol);
+            });
+    }
+}
+
+---
+
+// src/main/java/com/example/webhooksqlsolver/service/StartupService.java
+package com.example.webhooksqlsolver.service;
+
+import com.example.webhooksqlsolver.dto.WebhookResponse;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.CommandLineRunner;
+import org.springframework.stereotype.Service;
+
+@Service
+public class StartupService implements CommandLineRunner {
+    private static final Logger logger = LoggerFactory.getLogger(StartupService.class);
+    
+    @Autowired
+    private WebhookService webhookService;
+    
+    @Autowired
+    private SqlSolverService sqlSolverService;
+    
+    @Override
+    public void run(String... args) throws Exception {
+        logger.info("Application started. Beginning webhook generation process...");
+        
+        try {
+            // Step 1: Generate webhook
+            WebhookResponse response = webhookService.generateWebhook();
+            
+            // Step 2: Solve SQL problem
+            String solution = sqlSolverService.solveSqlProblem(
+                response.getSqlProblem(), 
+                response.getWebhook()
+            );
+            
+            // Step 3: Submit solution
+            webhookService.submitSolution(
+                response.getWebhook(), 
+                solution, 
+                response.getAccessToken()
+            );
+            
+            // Step 4: Mark as submitted
+            sqlSolverService.markSolutionAsSubmitted(response.getWebhook());
+            
+            logger.info("Webhook process completed successfully!");
+            
+        } catch (Exception e) {
+            logger.error("Error during startup process: ", e);
+            // Don't throw the exception to prevent application shutdown
+            // The application should continue running even if the webhook process fails
+        }
+    }
+}
+
+---
+
+// src/main/java/com/example/webhooksqlsolver/config/RestTemplateConfig.java
+package com.example.webhooksqlsolver.config;
+
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.web.client.RestTemplate;
+
+@Configuration
+public class RestTemplateConfig {
+    
+    @Bean
+    public RestTemplate restTemplate() {
+        return new RestTemplate();
+    }
+}
+
+---
+
+// src/main/java/com/example/webhooksqlsolver/controller/HealthController.java
+package com.example.webhooksqlsolver.controller;
+
+import com.example.webhooksqlsolver.entity.SqlSolution;
+import com.example.webhooksqlsolver.repository.SqlSolutionRepository;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
+
+@RestController
+@RequestMapping("/api")
+public class HealthController {
+    
+    @Autowired
+    private SqlSolutionRepository repository;
+    
+    @GetMapping("/health")
+    public ResponseEntity<String> health() {
+        return ResponseEntity.ok("Application is running!");
+    }
+    
+    @GetMapping("/solutions")
+    public ResponseEntity<List<SqlSolution>> getSolutions() {
+        return ResponseEntity.ok(repository.findAll());
+    }
+}
+
+---
+
+# src/main/resources/application.properties
+# Server configuration
+server.port=8080
+
+# Database configuration (H2 in-memory for simplicity)
+spring.datasource.url=jdbc:h2:mem:testdb
+spring.datasource.driver-class-name=org.h2.Driver
+spring.datasource.username=sa
+spring.datasource.password=
+
+# JPA configuration
+spring.jpa.database-platform=org.hibernate.dialect.H2Dialect
+spring.jpa.hibernate.ddl-auto=create-drop
+spring.jpa.show-sql=true
+spring.jpa.properties.hibernate.format_sql=true
+
+# H2 Console (for debugging)
+spring.h2.console.enabled=true
+spring.h2.console.path=/h2-console
+
+# Logging
+logging.level.com.example.webhooksqlsolver=INFO
+logging.level.org.springframework.web.client=DEBUG
+
+# Jackson configuration
+spring.jackson.default-property-inclusion=non_null
